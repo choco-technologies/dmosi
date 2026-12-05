@@ -698,6 +698,20 @@ DMOD_BUILTIN_API( dmosi, 1.0, const char*,   _thread_get_name,  (dmosi_thread_t 
 DMOD_BUILTIN_API( dmosi, 1.0, const char*,  _thread_get_module_name,  (dmosi_thread_t thread) );
 
 /**
+ * @brief Get the errno of a thread
+ *
+ * Every thread has an error number of its own, the one <errno.h> of the C library reads and writes
+ * (errno is `(*dmosi_thread_get_errno_ptr(NULL))`): it starts as 0, belongs to the thread for its whole
+ * life and is not touched by the other threads. A caller that is not a thread of the system (an
+ * interrupt, or code that runs before the threads exist) gets one shared cell, so the pointer is never
+ * NULL.
+ *
+ * @param thread Thread handle (if NULL, the errno of the current thread)
+ * @return int* Pointer to the error number, valid as long as the thread lives
+ */
+DMOD_BUILTIN_API( dmosi, 1.0, int*,         _thread_get_errno_ptr,    (dmosi_thread_t thread) );
+
+/**
  * @brief Get thread priority
  *
  * @param thread Thread handle (if NULL, returns priority of current thread)
