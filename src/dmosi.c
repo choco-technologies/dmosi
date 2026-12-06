@@ -305,6 +305,25 @@ DMOD_INPUT_WEAK_API_DECLARATION( dmosi, 1.0, const char*, _thread_get_module_nam
 }
 
 /**
+ * @brief Default (weak) implementation of dmosi_thread_get_errno_ptr
+ *
+ * Overridden by the platform-specific dmosi backend. This default is used
+ * when no backend has been linked in: without threads there is no per-thread
+ * errno either, so every caller - by definition then not a thread of the
+ * system - shares the one cell the API documents for such callers, and the
+ * pointer is never NULL.
+ *
+ * @param thread Thread handle (unused)
+ * @return int* Pointer to the one shared error number cell, never NULL
+ */
+DMOD_INPUT_WEAK_API_DECLARATION( dmosi, 1.0, int*, _thread_get_errno_ptr,    (dmosi_thread_t thread) )
+{
+    (void)thread;
+    static int shared_errno = 0;
+    return &shared_errno;
+}
+
+/**
  * @brief Default (weak) implementation of dmosi_thread_get_priority
  *
  * Overridden by the platform-specific dmosi backend. This default is used
