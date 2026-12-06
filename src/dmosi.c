@@ -1022,6 +1022,64 @@ DMOD_INPUT_WEAK_API_DECLARATION( dmosi, 1.0, int, _process_unregister_exit_callb
 }
 
 //==============================================================================
+//                              Signal API
+//==============================================================================
+/**
+ * @brief Default (weak) implementation of dmosi_process_signal
+ *
+ * Overridden by the platform-specific dmosi backend. This default is used
+ * when no backend has been linked in.
+ *
+ * @param process Process handle to signal (unused)
+ * @param signal Signal to deliver (unused)
+ * @return int Always -ENOSYS
+ */
+DMOD_INPUT_WEAK_API_DECLARATION( dmosi, 1.0, int, _process_signal, (dmosi_process_t process, dmosi_signal_t signal) )
+{
+    (void)process;
+    (void)signal;
+    return -ENOSYS;
+}
+
+/**
+ * @brief Default (weak) implementation of dmosi_process_set_signal_disposition
+ *
+ * Overridden by the platform-specific dmosi backend. This default is used
+ * when no backend has been linked in.
+ *
+ * @param process Process handle (unused)
+ * @param signal Signal whose disposition to set (unused)
+ * @param disposition New disposition (unused)
+ * @return int Always -ENOSYS
+ */
+DMOD_INPUT_WEAK_API_DECLARATION( dmosi, 1.0, int, _process_set_signal_disposition, (dmosi_process_t process, dmosi_signal_t signal, dmosi_signal_disposition_t disposition) )
+{
+    (void)process;
+    (void)signal;
+    (void)disposition;
+    return -ENOSYS;
+}
+
+/**
+ * @brief Default (weak) implementation of dmosi_process_take_signal
+ *
+ * Overridden by the platform-specific dmosi backend. This default is used
+ * when no backend has been linked in - reported as "no signal pending", the
+ * same state a polling caller would see on a system that never delivers
+ * anything.
+ *
+ * @param process Process handle (unused)
+ * @param signal Output (unused)
+ * @return int Always -EAGAIN
+ */
+DMOD_INPUT_WEAK_API_DECLARATION( dmosi, 1.0, int, _process_take_signal, (dmosi_process_t process, dmosi_signal_t* signal) )
+{
+    (void)process;
+    (void)signal;
+    return -EAGAIN;
+}
+
+//==============================================================================
 //                              Queue API
 //==============================================================================
 /**

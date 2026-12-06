@@ -564,6 +564,126 @@ DMOD_BUILTIN_API( dmosi, 1.0, int,            _process_unregister_exit_callback,
 /** @} */ // end of DMOSI_PROCESS_API
 
 //==============================================================================
+//                              Signal API
+//==============================================================================
+/**
+ * @defgroup DMOSI_SIGNAL_API Signal API
+ * @brief Minimal asynchronous signal delivery for processes in DMOD OSI
+ *
+ * A POSIX-inspired but deliberately minimal signal mechanism: every process
+ * has, per signal, one disposition (default action, ignore or catch) and a
+ * set of pending signals. Delivering a signal whose disposition is the
+ * default action terminates the process - and, like dmosi_process_kill(),
+ * everything spawned under it. A caught signal is only recorded as pending
+ * and has to be retrieved explicitly by the process itself with
+ * dmosi_process_take_signal().
+ *
+ * There are no signal masks, no handler functions and no signal queues: a
+ * signal that is already pending is not recorded again (re-deliveries of the
+ * same signal coalesce), and the only way to generate one is
+ * dmosi_process_signal(). This is enough for a terminal driver (dmtty) to
+ * deliver the SIGINT its line discipline generates from the interrupt
+ * character (VINTR, Ctrl+C).
+ * @{
+ */
+
+/**
+ * @brief Signal type
+ *
+ * The values match the classic POSIX signal numbers, so DMOSI_SIGNAL_INT is
+ * the signal the terminal interrupt character (Ctrl+C) stands for.
+ */
+typedef enum {
+    DMOSI_SIGNAL_NONE = 0, /**< No signal ("nothing" / empty result) */
+    DMOSI_SIGNAL_INT  = 2, /**< Interrupt signal (Ctrl+C / VINTR) */
+} dmosi_signal_t;
+
+/**
+ * @brief Number of distinct signals a process can have a disposition for
+ *
+ * Real signal values must be in 1 .. DMOSI_SIGNAL_MAX-1 (DMOSI_SIGNAL_NONE is
+ * not a signal). This covers every classic POSIX signal (1-15) with one slot
+ * to spare; backends keep one disposition slot and one pending bit per value.
+ */
+#define DMOSI_SIGNAL_MAX 16
+
+/**
+ * @brief Signal disposition of a process
+ *
+ * What a process does when a signal with this disposition is delivered to
+ * it. The disposition is per process and per signal; a process that has just
+ * been created starts with DMOSI_SIGNAL_DISPOSITION_DEFAULT for every signal
+ * (a created process never inherits its parent's dispositions, mirroring how
+ * a fresh exec does not inherit the parent's signal handlers).
+ */
+typedef enum {
+    DMOSI_SIGNAL_DISPOSITION_DEFAULT = 0, /**< Default action: terminate the process */
+    DMOSI_SIGNAL_DISPOSITION_IGNORE,      /**< The signal is dropped */
+    DMOSI_SIGNAL_DISPOSITION_CATCH,       /**< Recorded as pending; retrieve it with dmosi_process_take_signal() */
+} dmosi_signal_disposition_t;
+
+/**
+ * @brief Base of the exit status of a process terminated by a signal
+ *
+ * A process killed by a signal with the default action exits with the status
+ * DMOSI_SIGNAL_EXIT_STATUS(signal). The base sits above every negative errno
+ * a backend may report as an exit status, so dmosi_process_get_exit_status()
+ * still tells "killed by signal N" apart from an ordinary exit code.
+ */
+#define DMOSI_SIGNAL_EXIT_STATUS_BASE 256
+
+/**
+ * @brief The exit status a process terminated by @p signal exits with
+ */
+#define DMOSI_SIGNAL_EXIT_STATUS(signal) (DMOSI_SIGNAL_EXIT_STATUS_BASE + (signal))
+
+/**
+ * @brief Deliver a signal to a process
+ *
+ * Applies the process's disposition for @p signal:
+ * - default action: kills the process with dmosi_process_kill() and the exit
+ *   status DMOSI_SIGNAL_EXIT_STATUS(signal) - right here, from the calling
+ *   context, which may be the signaled process's own thread;
+ * - ignore: the signal is dropped;
+ * - catch: the signal is recorded as pending (a signal that is already
+ *   pending is not recorded again) until the process itself retrieves it
+ *   with dmosi_process_take_signal().
+ *
+ * Changing the disposition to ignore afterwards does not retract signals
+ * that are already pending.
+ *
+ * @param process Process handle (NULL: no-op, reported as success)
+ * @param signal Signal to deliver
+ * @return int 0 on success, negative error code on failure
+ */
+DMOD_BUILTIN_API( dmosi, 1.0, int, _process_signal, (dmosi_process_t process, dmosi_signal_t signal) );
+
+/**
+ * @brief Set the disposition of one signal of a process
+ *
+ * @param process Process handle
+ * @param signal Signal whose disposition to set
+ * @param disposition New disposition
+ * @return int 0 on success, negative error code on failure
+ */
+DMOD_BUILTIN_API( dmosi, 1.0, int, _process_set_signal_disposition, (dmosi_process_t process, dmosi_signal_t signal, dmosi_signal_disposition_t disposition) );
+
+/**
+ * @brief Take (and clear) one pending caught signal of a process
+ *
+ * Only signals delivered while their disposition was catch are pending (see
+ * dmosi_process_set_signal_disposition); when several are pending, the
+ * lowest-numbered one is returned.
+ *
+ * @param process Process handle
+ * @param signal Output, set to the taken signal; only written on success
+ * @return int 0 on success, -EAGAIN when no signal is pending, negative error code on failure
+ */
+DMOD_BUILTIN_API( dmosi, 1.0, int, _process_take_signal, (dmosi_process_t process, dmosi_signal_t* signal) );
+
+/** @} */ // end of DMOSI_SIGNAL_API
+
+//==============================================================================
 //                              Thread API
 //==============================================================================
 /**
